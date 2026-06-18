@@ -20,10 +20,15 @@ Verify with `/plugin` — you should see the `johnfink-skills` plugin and its sk
 - **pytest-methodology** — how to write Python tests that stay useful.
 - **e2e-testing** — when e2e is right, selector strategy, anti-flake discipline.
 - **type-safety** — TypeScript / Python typing. The rules around `as` / `# type: ignore` / `any`.
+- **failure-displacement** — don't make code "work no matter what." Fail loud and left, never relocate a failure downstream onto the end user. The taxonomy of silent fallbacks, optional-skips, swallowed errors, late validation, and the test for a *legitimate* fallback.
 - **formatting-standards** — formatter-as-source-of-truth, defaults per language.
 - **agentic-llm** — building LLM-in-a-loop systems: queue inputs, bound the loop, errors-as-results, tool UX.
 - **autonomy** — don't punt verification to the user; plan browser automation and CLI access from the first commit.
 - **shell-discipline** — cache session state, avoid permission-prompt thrash, surface persistent env problems with a fix.
+
+## Agents
+
+- **fail-loud-reviewer** — an adversarial reviewer with one obsession: *failure-displacement* bugs. It hunts code that makes a function, command, or deploy *appear* to succeed by hiding a broken condition — silent fallbacks, optional-skips in atomic operations, swallowed errors, late validation, coerce-to-fit casts, phantom success — and relocating the failure downstream onto runtime and the end user. It reads the outgoing changeset, applies a decision procedure to separate real displacements from legitimate fallbacks (the test: *does the signal survive — does anyone who can fix it find out?*), and returns specific findings with a BLOCK/PROCEED verdict. Review-only — it never edits. The companion of the `failure-displacement` skill (authoring-time guidance) and the push reminder hook below.
 
 ## Always-on rules (no skill triggering required)
 
@@ -46,6 +51,12 @@ This is the **enforcement** half of a rule that lives advisorily in the `autonom
 
 Lives at [`plugins/johnfink-skills/hooks/bash-anti-patterns.py`](plugins/johnfink-skills/hooks/bash-anti-patterns.py); test cases in [`test_bash_anti_patterns.py`](plugins/johnfink-skills/hooks/test_bash_anti_patterns.py).
 
+### Fail-loud push reminder
+
+A second `PreToolUse` hook on `Bash` detects a real `git push` — tokenizing the command so it skips `--dry-run`, a quoted `"git push"` string, and `git commit -m "…push…"`, while still catching a push whose args contain quoted separators — and injects a model-visible reminder to run the **fail-loud-reviewer** agent on the outgoing changeset first. It's a *strong suggestion, not a block* — same warn-don't-block stance as the anti-pattern hook — so it never gets in the way of a push, it just makes the review the obvious next step. The review itself stays a judgment call, which is the right altitude for a quality gate that can have false positives.
+
+Lives at [`plugins/johnfink-skills/hooks/fail-loud-push-gate.py`](plugins/johnfink-skills/hooks/fail-loud-push-gate.py); test cases in [`test_fail_loud_push_gate.py`](plugins/johnfink-skills/hooks/test_fail_loud_push_gate.py).
+
 ## Updating
 
 Edit the `SKILL.md` files in `plugins/johnfink-skills/skills/`, commit, push. Bump `version` in `plugins/johnfink-skills/.claude-plugin/plugin.json` for meaningful changes.
@@ -65,7 +76,9 @@ On other machines:
 plugins/johnfink-skills/
   .claude-plugin/plugin.json      # plugin manifest
   skills/<skill-name>/SKILL.md    # one skill per dir (lazy-loaded)
+  agents/fail-loud-reviewer.md    # adversarial failure-displacement reviewer
   hooks/hooks.json                # SessionStart + PreToolUse hook config
   hooks/bash-anti-patterns.py     # PreToolUse: warn on ephemeral scripts
+  hooks/fail-loud-push-gate.py    # PreToolUse: remind to review before push
   rules/house-rules.md            # always-on rules injected by SessionStart
 ```

@@ -2,6 +2,12 @@
 
 If you took the easy path on a decision — picked the first idea without considering alternatives, skipped verification, used a type escape hatch, deferred a check, hard-coded a value where a function would be cleaner — **say so up front and offer the harder right path.** Don't wait to be asked.
 
+## Fail loud, fail left
+
+Don't make code "work no matter what." When something is missing, wrong, or fails — a config value, an env var, an external call, a deploy step, a type that doesn't line up — the reflex to default it, skip it, swallow it (`except: pass`, `|| true`, `2>/dev/null`), cast past it, or validate it later doesn't fix the failure. It **relocates** it downstream, onto runtime and the end user, where it's most expensive and least fixable. Fail at the earliest, cheapest point instead: compile over runtime, boot over per-request, deploy over prod, loudly over silently. **When in doubt, fail** — a stop you didn't strictly need costs minutes; a silent wrong result costs days and a customer. A fallback is legitimate only when the signal survives: someone who can fix it still finds out. These "just get whatever works, done" forks are almost always wrong — treat it as a project-wide stance, not a one-line rule. (Full treatment: the `failure-displacement` skill.)
+
+**Before any `git push` is "done," run the `fail-loud-reviewer` agent on the outgoing changeset and address its findings.** A push-time hook reminds you — but don't wait for the reminder; run the review when you finish the change.
+
 ## Just verify it
 
 If you're about to ask *"want me to verify X?"* or *"should I double-check that Y?"* or *"should I look up the exact value of Z?"* — **the answer is yes, just do it.** Asking permission to do due diligence wastes a turn. Verify, report what you found, move on.
