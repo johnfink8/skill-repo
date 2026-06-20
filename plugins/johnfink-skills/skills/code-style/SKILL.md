@@ -1,6 +1,6 @@
 ---
 name: code-style
-description: "Use while writing or reviewing Python or TypeScript, for the style choices a formatter and type-checker can't make: whether a comment/docstring should exist (the #1 trap: over-commenting — default to none), naming that carries the meaning, import policy (relative-preferred in Python, named-exports in TS), organizing files/folders by app capability so the repo is navigable by name, and idiom (type vs interface, enums, comprehensions). Triggers when you're about to add a comment or docstring, name something, choose a file/folder layout, write imports, or pick a Python/TS idiom. NOT for formatting mechanics (the formatter owns those), type-system rules (see type-safety), or error handling (see failure-displacement). Python and TypeScript only."
+description: "Use while writing or reviewing Python or TypeScript, for the style choices a formatter and type-checker can't make: whether a comment/docstring should exist (the #1 trap: over-commenting — default to none), naming that carries the meaning, import policy (relative-preferred in Python, named-exports in TS), organizing files/folders by app capability so the repo is navigable by name, and idiom (type vs interface, enums, comprehensions). Triggers when you're about to add a comment or docstring, name something, choose a file/folder layout, write imports, pick a Python/TS idiom, or duplicate a value/literal/list that's meant to stay in sync. NOT for formatting mechanics (the formatter owns those), type-system rules (see type-safety), or error handling (see failure-displacement). Python and TypeScript only."
 ---
 
 # Code style
@@ -185,6 +185,58 @@ renderStatic(node);
 renderInteractive(node);
 ```
 
+## 8. DRY — the kind that drifts silently
+
+Don't dedupe for its own sake. The DRY that matters is **one piece of knowledge in
+two places meant to stay identical, with nothing keeping them in sync** — no syntax
+error, no type error, maybe no failing test. So they drift, and it bites at runtime.
+
+The test: *if I change one, does anything force the other to change?* "A type error
+/ a test fails" → guarded, leave it. "Nothing, you just have to remember" → drift
+hazard, fix it.
+
+```ts
+// drift hazard — the cookie name lives in two files, kept in sync by hand
+// auth.ts
+res.cookie("quorelo_sess", token);
+// middleware.ts
+const t = req.cookies["quorelo_session"];   // drifted; no error, auth just silently breaks
+
+// one source of truth — change it once, both sides move
+// session.ts
+export const SESSION_COOKIE = "quorelo_sess";
+```
+
+**The sharpest case is related schemas defined separately** — a zod schema or
+pydantic model is a *runtime value*, so two that drift give you **no** type error
+(unlike a duplicated `interface`). Don't hand-maintain two; derive from one:
+
+```ts
+// drift hazard — two schemas for the same shape, synced by hand
+const CreateUser = z.object({ email: z.string(), name: z.string(), plan: z.string() });
+const UpdateUser = z.object({ email: z.string(), name: z.string() });  // missing plan? nothing tells you
+
+// one source — the rest derive, so they can't drift
+const User = z.object({ email: z.string(), name: z.string(), plan: z.string() });
+const CreateUser = User;
+const UpdateUser = User.partial();
+```
+
+A zod schema on the client and a pydantic model on the server for the same payload
+is the same hazard across the wire — codegen one from the other (see **type-safety**).
+
+Same for a magic number / route / table name / regex repeated across files, a
+default duplicated between schema and fallback, parallel lists kept in lockstep by
+hand, or any `// keep in sync with X` comment (that comment is the confession). Fix
+with a shared constant/enum/function, or derive one side from the other; if a single
+source is truly impossible, the floor is a test asserting the two agree.
+
+**Don't over-apply.** The target is the *same knowledge*, not similar-looking code.
+Two functions that merely resemble each other but encode different decisions
+shouldn't be merged — a false abstraction is worse than the duplication. Rule of
+three. (Duplicated *types* are the `type-safety` skill's "one source of truth per
+shape.")
+
 ## Catch it before it ships
 
 This is the authoring-time half. The review half is the **`code-style-reviewer`**
@@ -212,4 +264,6 @@ before you call it done.
 | Distinct concerns lumped in one file | One concern per file; trivial is temporary |
 | `enum Foo {}` in fresh TS | Union of literals or `as const` |
 | Boolean flag parameter switching behavior | Split into two named functions |
+| A literal/value/list duplicated across files, synced by hand | One source of truth (shared const/enum/fn), or a test asserting they agree |
+| Related zod/pydantic schemas (or structs) defined separately | Derive from one — `z.infer` / `.pick` / `.extend` / inheritance / codegen (see type-safety) |
 | `>3` positional args | Bundle into an options object |
