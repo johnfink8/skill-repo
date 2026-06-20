@@ -1,6 +1,6 @@
 {
   "name": "johnfink-skills",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Personal engineering skills plus two adversarial reviewers — a failure-displacement (fail-loud) reviewer and a Python/TS code-style reviewer — and their skills, with type-safety/pytest/e2e methodology, trial discipline, formatting standards, and commit preferences.",
   "author": {
     "name": "johnfink8"

@@ -7,8 +7,8 @@ description: "Use while writing or reviewing Python or TypeScript, for the style
 
 The style that matters is the part a formatter can't produce. Black, Ruff, and
 Prettier make code *consistent*; they can't make it *readable*. Readability comes
-from names that carry meaning, a comment only where something is genuinely
-non-obvious, and a file/folder layout you can navigate without opening anything.
+from names that carry meaning, a comment only where there's a gotcha the code can't
+tell you, and a file/folder layout you can navigate without opening anything.
 This skill is Python and TypeScript only.
 
 It pairs with three neighbors — don't relitigate their turf here: **formatting**
@@ -19,17 +19,22 @@ organization, idiom — is this skill.
 
 ## 1. Comments: default to none
 
-The single most common defect in generated code is too many comments. Write
-**no** comment unless something is genuinely non-obvious. The bar is "a competent
-reader would otherwise be confused or surprised," not "this line could have a
-comment."
+The single most common defect in generated code is too many comments. **Assume a
+code-literate reader** — they read code as fluently as prose and can see whether it
+loops, returns, throws, or does cartwheels, because the code is right there doing
+it. So **what the code does is almost always redundant to say** — the code already
+says it, in front of them. Write **no** comment unless it carries a **gotcha**:
+something the code can't tell you. Comments are hard-won by gotchas, not narration.
 
-- **"What" is the name's job.** If you're tempted to comment what the code does,
-  the fix is a clearer name, not a comment.
-- **"Why" is usually obvious from context.** Only the non-obvious why earns a
-  remark — a hidden constraint, a workaround for a specific bug, a surprising
-  tradeoff, a "this looks wrong but isn't."
-- A few words of why with a dash of what is fine *when the case deserves it*.
+- **"What" is the name's and the body's job, never a comment's.** Tempted to say
+  what the code does? The fix is a clearer name, not a comment — and that includes
+  a docstring's opening summary line; it isn't privileged.
+- **A comment must be a gotcha** — a hidden constraint, a workaround for a specific
+  bug, a surprising tradeoff, a non-local consequence, a "this looks wrong but
+  isn't." No gotcha → no comment.
+- A few words of gotcha with a dash of what is fine *when the case deserves it* —
+  but a *dash*. A comment that's mostly narration with one gotcha buried in it gets
+  **trimmed to the gotcha**, not kept whole.
 
 ```python
 # noise — the name already says it; delete
@@ -37,12 +42,38 @@ def deactivate_user(user):
     # set the user to inactive
     user.active = False
 
-# earned — a non-obvious why a reader couldn't guess
+# earned — a gotcha you can't get from the code
 def deactivate_user(user):
     # Stripe keeps billing until the subscription is also cancelled; order matters
     # here — cancel first so a crash can't leave an active sub on an inactive user.
     billing.cancel(user.subscription_id)
     user.active = False
+```
+
+**Trim, don't just keep-or-delete.** A comment that's mostly narration with one
+gotcha buried in it is a finding — cut it to the gotcha. Narration doesn't earn its
+place by sitting next to a gotcha, and virtuous-sounding narration ("we throw rather
+than default", "source of truth") least of all. This holds even when the comment is
+mostly gotcha: a clause that restates the name/type or narrates what the code is
+about to do is *still* trimmed — keep the gotcha on its own line, cut the narration
+beside it. The kind that wrongly survives review:
+
+```ts
+// ---- per-purpose model selection (DB is the source of truth) ----   // banner: delete
+/**
+ * The model id for every purpose. Reads the seeded `llm_model` rows;   // restates name + return type
+ * if a row is missing it THROWS rather than defaulting — a missing row // the one earned why
+ * means the seed didn't run, which we want to surface, not paper over.
+ */
+async getModelConfig(): Promise<Record<Purpose, string>> {
+```
+
+Trim to the earned why, drop the banner:
+
+```ts
+/** Throws on a missing `llm_model` row rather than defaulting — a missing row means
+ *  the seed didn't run, and we want that surfaced. */
+async getModelConfig(): Promise<Record<Purpose, string>> {
 ```
 
 Never write: narration (`# loop over items`), restatements of the signature,
@@ -165,8 +196,9 @@ before you call it done.
 
 | Symptom | Fix |
 |---|---|
-| Comment restates what the code/next line does | Delete it; if unclear, rename, don't comment |
-| Comment explains an *obvious* why | Delete it; reserve comments for the non-obvious |
+| Comment narrates what the code does | Delete it — a code-literate reader sees the code |
+| Comment explains a *why* the code already makes plain | Delete it; reserve comments for gotchas |
+| Verbose docstring: mostly name/type-restating *what* + one real *why* | Trim to the why — the kernel doesn't license the padding |
 | Commented-out code left "just in case" | Delete it — version control remembers |
 | Backward-looking `// was previously…` / journal comment | Delete it — history lives in git |
 | Docstring on every private helper | Public/exported API only |
