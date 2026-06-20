@@ -1,0 +1,183 @@
+---
+name: code-style
+description: "Use while writing or reviewing Python or TypeScript, for the style choices a formatter and type-checker can't make: whether a comment/docstring should exist (the #1 trap: over-commenting — default to none), naming that carries the meaning, import policy (relative-preferred in Python, named-exports in TS), organizing files/folders by app capability so the repo is navigable by name, and idiom (type vs interface, enums, comprehensions). Triggers when you're about to add a comment or docstring, name something, choose a file/folder layout, write imports, or pick a Python/TS idiom. NOT for formatting mechanics (the formatter owns those), type-system rules (see type-safety), or error handling (see failure-displacement). Python and TypeScript only."
+---
+
+# Code style
+
+The style that matters is the part a formatter can't produce. Black, Ruff, and
+Prettier make code *consistent*; they can't make it *readable*. Readability comes
+from names that carry meaning, a comment only where something is genuinely
+non-obvious, and a file/folder layout you can navigate without opening anything.
+This skill is Python and TypeScript only.
+
+It pairs with three neighbors — don't relitigate their turf here: **formatting**
+mechanics (the formatter owns line length, quotes, import *ordering*),
+**type-safety** (`any`/`as`/schemas), and **failure-displacement** (silent
+fallbacks, swallowed errors). What's left — comments, naming, import policy,
+organization, idiom — is this skill.
+
+## 1. Comments: default to none
+
+The single most common defect in generated code is too many comments. Write
+**no** comment unless something is genuinely non-obvious. The bar is "a competent
+reader would otherwise be confused or surprised," not "this line could have a
+comment."
+
+- **"What" is the name's job.** If you're tempted to comment what the code does,
+  the fix is a clearer name, not a comment.
+- **"Why" is usually obvious from context.** Only the non-obvious why earns a
+  remark — a hidden constraint, a workaround for a specific bug, a surprising
+  tradeoff, a "this looks wrong but isn't."
+- A few words of why with a dash of what is fine *when the case deserves it*.
+
+```python
+# noise — the name already says it; delete
+def deactivate_user(user):
+    # set the user to inactive
+    user.active = False
+
+# earned — a non-obvious why a reader couldn't guess
+def deactivate_user(user):
+    # Stripe keeps billing until the subscription is also cancelled; order matters
+    # here — cancel first so a crash can't leave an active sub on an inactive user.
+    billing.cancel(user.subscription_id)
+    user.active = False
+```
+
+Never write: narration (`# loop over items`), restatements of the signature,
+section banners, closing-brace labels, **commented-out code** (version control
+remembers it — delete it), **backward-looking history** (`// was previously…`,
+`// refactored from…`, journal/byline blocks), or bare `TODO` without a concrete
+next step and an owner/ticket. (The house-rules "Comments" section is the
+always-on summary of this.)
+
+## 2. Docstrings: public API only
+
+Docstrings belong on the **public/exported** surface — modules, exported
+functions/classes, public methods. Private/internal helpers don't need them; a
+rule that every function gets a docstring just manufactures noise.
+
+- **Python:** Google-style docstrings. Don't restate types the annotations
+  already give — describe behavior, units, and the non-obvious.
+- **TypeScript:** TSDoc/JSDoc on exported symbols a consumer reads; `//` for
+  implementation notes. Never put `@param {type}` — the type annotation owns that.
+
+```python
+def retry_after(attempt: int, *, base_ms: int = 200) -> int:
+    """Return the backoff delay in ms for a given attempt (exponential, capped at 30s)."""
+    return min(base_ms * 2**attempt, 30_000)
+```
+
+## 3. Naming carries the meaning
+
+Since names do the "what," a weak name is a real defect, not a cosmetic one.
+
+- **Python:** `snake_case` functions/vars, `PascalCase` classes, `CONSTANT_CASE`
+  constants, acronyms all-caps (`HTTPServer`). No leading underscores on names
+  (it silences linters by accident — see **type-safety**).
+- **TypeScript:** `PascalCase` types/classes/components, `camelCase`
+  vars/functions, no `I`-prefix on interfaces, booleans as `is/has/should/can`,
+  descriptive type params (`TData`, `TError`) when there's more than one or the
+  meaning isn't obvious — bare `T` only when trivial.
+
+If a name needs a comment to explain it, rename it.
+
+## 4. Import policy
+
+The formatter orders imports; *policy* is yours.
+
+- **Python — prefer same-level relative imports.** `from .p import g`, not `from
+  a.b.c.d.p import g`. But keep them at the same level: **reaching up the tree
+  (`from ..x import p`) is a code-organization / circular-reference smell** — the
+  dependency is pointing the wrong way, or the shared code lives in the wrong
+  place (pull it down or out into its own capability). No wildcard imports;
+  declare the public surface with `__all__`.
+- **TypeScript — named exports only** (exception: a per-directory override where a
+  framework *requires* a default export, e.g. Next.js pages, `React.lazy`). Use
+  `import type` for type-only imports. **Barrel files (`index.ts`) only at a
+  package's public entry point** — not threaded through app code, where they slow
+  builds and breed circular dependencies.
+
+## 5. Organize by capability — navigable by name
+
+Structure code by **app capability/feature**, not by kind. The test:
+
+> From the repo root, folder and file names alone should walk a stranger to "the
+> API endpoint that handles logins" without opening a single file.
+
+If finding it requires grep or reading code, the layout is wrong. Corollaries:
+
+- **One concern per file** in any non-trivial codebase — and "trivial" is only
+  temporary, so don't lump distinct concerns betting the file stays small.
+- **Member order within a file:** top-down / newspaper — public and high-level
+  first, helpers below.
+- **Size is a signal, not a rule.** A long file/function isn't an automatic fail;
+  it's a prompt to ask "should this be split by capability?" Fix the
+  *organization*, don't just chase a line count.
+- Keep dependencies pointing one way; avoid import cycles.
+
+```
+# by kind — you must read code to find the login endpoint
+src/controllers/  src/services/  src/models/  src/utils/
+
+# by capability — names walk you straight there
+src/auth/login.ts   src/auth/logout.ts   src/billing/charge.ts
+```
+
+## 6. Idiom
+
+**Python:** comprehensions over manual accumulate-loops for simple transforms — but
+a **nested `for` inside a comprehension is a big-O smell** worth a second look
+(a nested `if` just happens sometimes — fine). Prefer f-strings, `pathlib`,
+`dataclasses`/`enum` for fixed-shape records, context managers, `x is None`, and
+truthiness (`if not seq:`). (A broad `except` to make things "work" is a
+*correctness* smell — see **failure-displacement**.)
+
+**TypeScript:** `const` + arrow is the default for declarations (`function` vs
+arrow isn't worth fighting over — just be consistent in a file). Prefer `type`
+by default, `interface` for extends-chains. **Avoid `enum`** — use a union of
+literals or an `as const` object (string enums only if you're forced). Reach for
+`?.` / `??`; model variant data as a discriminated union with a literal tag.
+
+## 7. Arguments
+
+Keep it to **≤3 positional arguments**; bundle more into an options object. A
+**boolean flag parameter** that switches behavior is a smell — the function is
+doing two things; split it into two named functions.
+
+```ts
+// flag param — two behaviors crammed into one
+render(node, true);
+// split — each name says what it does
+renderStatic(node);
+renderInteractive(node);
+```
+
+## Catch it before it ships
+
+This is the authoring-time half. The review half is the **`code-style-reviewer`**
+agent, whose whole job is hunting this class of issue — above all, stripping the
+over-commenting that generated code defaults to. Run it on a Python/TS changeset
+before you call it done.
+
+## Common failure modes
+
+| Symptom | Fix |
+|---|---|
+| Comment restates what the code/next line does | Delete it; if unclear, rename, don't comment |
+| Comment explains an *obvious* why | Delete it; reserve comments for the non-obvious |
+| Commented-out code left "just in case" | Delete it — version control remembers |
+| Backward-looking `// was previously…` / journal comment | Delete it — history lives in git |
+| Docstring on every private helper | Public/exported API only |
+| Docstring/JSDoc restates the types | Describe behavior; the annotation owns the type |
+| Name needs a comment to be understood | Rename it |
+| `from a.b.c.d.p import g` | `from .p import g` (same-level relative) |
+| `from ..x import p` (reaching up the package tree) | Org / circular smell — pull the shared code down or out; fix the dependency direction |
+| Default export in TS | Named export (unless a framework forces default) |
+| `index.ts` barrels threaded through app code | Direct imports; barrels only at package entry points |
+| Folders by kind (`controllers/`, `services/`) | By capability (`auth/`, `billing/`) — navigable by name |
+| Distinct concerns lumped in one file | One concern per file; trivial is temporary |
+| `enum Foo {}` in fresh TS | Union of literals or `as const` |
+| Boolean flag parameter switching behavior | Split into two named functions |
+| `>3` positional args | Bundle into an options object |

@@ -65,10 +65,7 @@ def main() -> None:
 
     warnings: list[str] = []
 
-    # Heredoc into a language interpreter, but only when egregious.
-    # A 3-line heredoc into python is forgivable; a 30+ line script
-    # piped in deserves to be a real file. Threshold is total newlines
-    # in the command (≈ heredoc body length).
+    # Newline count proxies the heredoc body length (rationale in the docstring).
     if INTERPRETER_HEREDOC_PATTERN.search(command) and command.count("\n") >= 30:
         warnings.append(HEREDOC_WARNING)
 
@@ -80,8 +77,8 @@ def main() -> None:
             warnings.append(INLINE_SCRIPT_WARNING)
 
     if warnings:
-        # `additionalContext` is the documented model-visible field for
-        # PreToolUse. `systemMessage` would only show a user-facing banner;
+        # `additionalContext` is the model-visible field for PreToolUse;
+        # `systemMessage` would only show a user-facing banner.
         output = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

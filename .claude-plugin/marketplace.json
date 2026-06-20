@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "johnfink-skills",
-      "description": "Personal skills bundle plus a fail-loud review system: a failure-displacement reviewer agent and skill, type-safety/pytest/e2e methodology, trial discipline, formatting standards, commit preferences.",
+      "description": "Personal skills bundle plus two adversarial reviewers — failure-displacement (fail-loud) and Python/TS code-style — and their skills, type-safety/pytest/e2e methodology, trial discipline, formatting standards, commit preferences.",
       "author": {
         "name": "johnfink8"
       },

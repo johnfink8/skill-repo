@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tests for fail-loud-push-gate.py.
+"""Tests for pre-push-review.py.
 
 Runs the hook as a subprocess with realistic PreToolUse JSON and asserts whether
 a push reminder is emitted. Run directly::
 
-    python3 test_fail_loud_push_gate.py
+    python3 test_pre_push_review.py
 """
 
 import json
@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOOK = Path(__file__).parent / "fail-loud-push-gate.py"
+HOOK = Path(__file__).parent / "pre-push-review.py"
 
 
 def run_hook(payload: dict) -> dict:

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: nudge a failure-displacement review before ``git push``.
+"""PreToolUse hook: nudge the pre-push reviewers before ``git push``.
 
 When a Bash command is a real ``git push`` (not ``--dry-run`` / ``--help``),
-inject a model-visible reminder to run the ``fail-loud-reviewer`` agent on the
-outgoing changeset first. This is a *strong suggestion*, not a block — same
-warn-don't-block stance as bash-anti-patterns.py.
+inject a model-visible reminder to run the review agents on the outgoing
+changeset first — ``fail-loud-reviewer`` (correctness / failure-displacement)
+and, for Python/TS, ``code-style-reviewer`` (style). A *strong suggestion*, not a
+block — same warn-don't-block stance as bash-anti-patterns.py.
 
 Input:  JSON on stdin (Claude Code PreToolUse format).
 Output: JSON on stdout with ``additionalContext`` when a push is detected, else
@@ -20,13 +21,14 @@ import sys
 _VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 
 REMINDER = (
-    "Before this `git push` is done: run the `fail-loud-reviewer` agent (Task "
-    "tool) on the outgoing changeset (`git diff @{upstream}...HEAD`) and address "
-    "its findings. It hunts failure-displacement bugs — code that hides a broken "
-    "condition (silent fallbacks, optional-skips in atomic ops, swallowed errors, "
-    "late validation, coerce-to-fit casts, phantom success) so a failure lands on "
-    "the end user instead of failing loud here. Skip only if you've already "
-    "reviewed this exact changeset."
+    "Before this `git push` is done, run the review agents (Task tool) on the "
+    "outgoing changeset (`git diff @{upstream}...HEAD`) and address their findings:\n"
+    "- `fail-loud-reviewer` — correctness: failure-displacement (silent fallbacks, "
+    "optional-skips, swallowed errors, late validation, phantom success).\n"
+    "- `code-style-reviewer` — Python/TS style: over-commenting, weak naming, "
+    "import policy, organize-by-capability layout, idiom.\n"
+    "Skip a reviewer only if you've already run it on this exact changeset "
+    "(code-style applies to Python/TS only)."
 )
 
 

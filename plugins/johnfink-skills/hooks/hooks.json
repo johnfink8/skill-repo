@@ -1,5 +1,5 @@
 {
-  "description": "Always-on house rules (SessionStart) + Bash anti-pattern enforcement and fail-loud push reminder (PreToolUse).",
+  "description": "Always-on house rules (SessionStart) + Bash anti-pattern enforcement and pre-push review reminder (PreToolUse).",
   "hooks": {
     "SessionStart": [
       {
@@ -22,7 +22,7 @@
           },
           {
             "type": "command",
-            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/fail-loud-push-gate.py",
+            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/pre-push-review.py",
             "timeout": 5
           }
         ]
