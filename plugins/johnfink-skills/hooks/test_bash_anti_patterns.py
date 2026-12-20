@@ -59,7 +59,7 @@ CASES = [
         False,
         None,
     ),
-    # Small heredocs into interpreters: tolerated (under 30-line threshold).
+    # Interpreter heredocs are allowed at any length.
     (
         "python3 heredoc single-line ignored",
         "python3 <<EOF\nprint('hello')\nEOF",
@@ -78,14 +78,13 @@ CASES = [
         False,
         None,
     ),
-    # Large heredoc into interpreter: warns.
     (
-        "python3 heredoc 30+ lines warns",
+        "python3 heredoc 30+ lines ignored",
         "python3 <<EOF\n"
         + "\n".join(f"var_{i} = {i}" for i in range(32))
         + "\nprint(sum(locals().values() if isinstance(_, int) else 0))\nEOF",
-        True,
-        "string-as-code",
+        False,
+        None,
     ),
     # Inline -c / -e: warn on substantial content
     ("trivial python -c", 'python3 -c "print(2+2)"', False, None),
