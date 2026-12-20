@@ -42,12 +42,9 @@ CLAUDE.md isn't plugin-able. Marketplaces ship skills, hooks, agents, and comman
 
 ## Hook-enforced anti-patterns
 
-A `PreToolUse` hook on the `Bash` tool injects a warning into Claude's context (model-visible via `additionalContext`, non-blocking) when it spots a *string-as-code* anti-pattern — a script piped into a language interpreter instead of being written to a real file:
+The `Bash` tool's `PreToolUse` hook warns Claude about inline interpreter scripts (`python -c`, `node -e`, etc.) that span multiple lines or exceed 120 characters. Heredocs are allowed at any length.
 
-- A heredoc piped to a language interpreter (`python <<EOF`, `node <<EOF`, `ruby <<-EOF`, `perl <<EOF`, `php <<EOF`) when the command runs 30+ newlines. Smaller heredocs are tolerated. Heredocs into non-interpreters (`cat`, `psql`, `tee`, `bash`) are always fine at any length.
-- An inline `-c` / `-e` script in a language interpreter (`python -c`, `node -e`, etc.) with substantial content (multi-line or >120 chars).
-
-The warning carries a transferable *why* — the piped script skips your formatter and linter, isn't somewhere you (or the user) can diff or re-run — and each form cross-references the other so the natural pivot ("just use `-c` instead") is preempted. The remedy is always: use the `Write` tool to create a real script file and invoke that.
+The warning appears in `additionalContext` and leaves the command free to run. It suggests writing the script to a file so you can lint, format, diff and rerun it.
 
 This is the **enforcement** half of a rule that lives advisorily in the `autonomy` and `trial-data-discipline` skills. Skills tell Claude what should happen; hooks catch when it doesn't.
 
